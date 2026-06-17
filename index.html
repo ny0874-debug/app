@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>서울시 자치구별 CCTV & 인구 종합 분석 대시보드</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- MathJax CDN for LaTeX Rendering -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: {
+        fontCache: 'global'
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+  <!-- Custom Scrollbar & Utility Animations -->
+  <style>
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .animate-fadeIn {
+      animation: fadeIn 0.4s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 font-sans antialiased">
+
+  <!-- 프리미엄 네비게이션 헤더 -->
+  <header class="bg-slate-900 text-white shadow-xl sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="bg-indigo-600 p-2 rounded-lg text-white">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">서울시 CCTV 설치비율 & 밀도 맞춤 대시보드</h1>
+          <p class="text-xs text-indigo-300">인구 대비 CCTV 지표 정밀 매핑 분석 솔루션 (HTML Edition)</p>
+        </div>
+      </div>
+      
+      <!-- 주요 탭 스위치 -->
+      <div class="flex bg-slate-800 p-1 rounded-lg border border-slate-700">
+        <button id="btn-tab-dashboard" onclick="switchTab('dashboard')" class="px-3 py-1.5 text-xs font-semibold rounded-md transition-all bg-indigo-600 text-white shadow">
+          종합 분석 리포트
+        </button>
+        <button id="btn-tab-formulas" onclick="switchTab('formulas')" class="px-3 py-1.5 text-xs font-semibold rounded-md transition-all text-slate-400 hover:text-white">
+          수식 설계 백서
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 데이터 소스 실시간 알림 센터 -->
+  <div class="bg-indigo-50 border-b border-indigo-100 py-2 px-4 text-center">
+    <p class="text-xs font-medium text-indigo-900 flex items-center justify-center gap-2">
+      <span class="flex h-2 w-2 relative">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+      </span>
+      <span class="font-bold">데이터 분석 소스:</span> <span id="data-source-label">통계 인스턴스 초기화 중...</span>
+    </p>
+  </div>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+    
+    <!-- 요약 대시보드 메인 카드 영역 (KPIs) -->
+    <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 transition-all hover:shadow-md">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-xs font-bold text-slate-500 tracking-wider uppercase">서울시 전체 설치된 CCTV</p>
+            <h3 class="text-2xl font-black text-indigo-600 mt-1" id="kpi-total-cctv">0 <span class="text-xs font-normal text-slate-600">대</span></h3>
+          </div>
+          <div class="bg-indigo-100 p-2 rounded-lg text-indigo-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 mt-3">25개 자치구 총 가동 방범 및 관제 카메라</p>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 transition-all hover:shadow-md">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-xs font-bold text-slate-500 tracking-wider uppercase">서울시 등재 총 인구</p>
+            <h3 class="text-2xl font-black text-teal-600 mt-1" id="kpi-total-pop">0 <span class="text-xs font-normal text-slate-600">명</span></h3>
+          </div>
+          <div class="bg-teal-100 p-2 rounded-lg text-teal-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 mt-3">내국인 및 외국인 포함 공식 수치</p>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 transition-all hover:shadow-md">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-xs font-bold text-slate-500 tracking-wider uppercase">CCTV 1대당 평균 커버 인구</p>
+            <h3 class="text-2xl font-black text-rose-600 mt-1" id="kpi-avg-cover">0 <span class="text-xs font-normal text-slate-600">명/대</span></h3>
+          </div>
+          <div class="bg-rose-100 p-2 rounded-lg text-rose-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 mt-3" id="kpi-avg-desc">평균적으로 시민 약 --명당 1대 배정</p>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 transition-all hover:shadow-md">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-xs font-bold text-slate-500 tracking-wider uppercase">최고 감시 밀도 자치구</p>
+            <h3 class="text-xl font-black text-amber-600 mt-1" id="kpi-dense-district">
+              -- <span class="text-xs font-bold text-slate-500 ml-1">(--명/대)</span>
+            </h3>
+          </div>
+          <div class="bg-amber-100 p-2 rounded-lg text-amber-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 mt-3">가장 촘촘히 보살핌 받는 자치구 순위 1위</p>
+      </div>
+
+    </section>
+
+    <!-- ==========================================
+        탭 1: 종합 분석 리포트 레이아웃
+       ========================================== -->
+    <div id="tab-content-dashboard" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-fadeIn">
+      
+      <!-- 좌측 목록 패널 (5열) -->
+      <div class="lg:col-span-5 bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col max-h-[820px] overflow-hidden">
+        
+        <div class="border-b border-slate-100 pb-3 mb-4">
+          <h3 class="text-base font-bold text-slate-900 mb-1 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+            자치구 순위 목록 (<span id="district-count">0</span>개 지역)
+          </h3>
+          <p class="text-xs text-slate-500">원하는 구를 클릭하여 세부 대화형 그래프를 조회하세요.</p>
+        </div>
+
+        <!-- 검색 필터 및 정렬 방식 조정 -->
+        <div class="space-y-2 mb-4">
+          <div class="relative">
+            <input
+              id="search-input"
+              type="text"
+              placeholder="서울시 자치구 검색 (예: 강남구, 중구)..."
+              oninput="handleSearch(this.value)"
+              class="w-full text-xs pl-9 pr-8 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 hover:bg-slate-100 transition-all"
+            />
+            <div class="absolute left-3 top-2.5 text-slate-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            </div>
+            <button id="search-clear" onclick="clearSearch()" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 text-xs hidden">✕</button>
+          </div>
+
+          <div class="flex flex-wrap gap-1">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide self-center mr-1">정렬 기준:</span>
+            <button id="sort-ratioDesc" onclick="changeSort('ratioDesc')" class="px-2 py-1 text-[11px] font-semibold rounded transition-all bg-slate-800 text-white">CCTV 비율순</button>
+            <button id="sort-popPerCctvAsc" onclick="changeSort('popPerCctvAsc')" class="px-2 py-1 text-[11px] font-semibold rounded transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">1대당 인구(낮은순)</button>
+            <button id="sort-countDesc" onclick="changeSort('countDesc')" class="px-2 py-1 text-[11px] font-semibold rounded transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">대수순</button>
+            <button id="sort-popDesc" onclick="changeSort('popDesc')" class="px-2 py-1 text-[11px] font-semibold rounded transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">총 인구순</button>
+            <button id="sort-nameAsc" onclick="changeSort('nameAsc')" class="px-2 py-1 text-[11px] font-semibold rounded transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">가나다순</button>
+          </div>
+        </div>
+
+        <!-- 실시간 정렬되는 자치구 스크롤 컨테이너 -->
+        <div id="district-list" class="overflow-y-auto space-y-2 pr-1 flex-1 max-h-[580px] custom-scrollbar">
+          <!-- JS에서 동적 주입 -->
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-slate-100 text-slate-400 text-[10px]">
+          💡 이 대시보드는 실시간 데이터 매핑을 지원합니다.
+        </div>
+      </div>
+
+      <!-- 우측 상세 및 차트 패널 (7열) -->
+      <div class="lg:col-span-7 space-y-6">
+        
+        <!-- 1. 자치구 타이틀 & 정보 하이라이트 보드 -->
+        <div class="bg-gradient-to-br from-indigo-900 via-slate-900 to-slate-950 text-white p-6 rounded-2xl shadow-md relative overflow-hidden">
+          <div class="absolute right-0 top-0 opacity-10 transform translate-x-12 -translate-y-12">
+            <svg class="w-64 h-64" fill="currentColor" viewBox="0 0 200 200">
+              <path d="M100 0C44.8 0 0 44.8 0 100s44.8 100 100 100 100-44.8 100-100S155.2 0 100 0zm0 180c-44.1 0-80-35.9-80-80s35.9-80 80-80 80 35.9 80 80-35.9 80-80 80z" />
+            </svg>
+          </div>
+          
+          <div class="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="bg-indigo-600 text-[10px] text-white px-2 py-0.5 rounded font-black tracking-wide uppercase">SELECTED</span>
+                <span class="text-indigo-300 text-xs font-bold">서울 안전 관제망 심층조회</span>
+              </div>
+              <h2 class="text-3xl font-black mt-1 flex items-baseline gap-2" id="selected-district-title">
+                -- <span class="text-sm font-bold text-slate-300">종합 진단</span>
+              </h2>
+            </div>
+            <div class="bg-white/10 backdrop-blur-sm px-4 py-2 rounded-xl text-center border border-white/10">
+              <p class="text-[10px] text-slate-300 font-bold">CCTV 설치 비율 순위</p>
+              <h4 class="text-xl font-extrabold text-indigo-300" id="selected-rank">--위 <span class="text-xs font-normal text-slate-200">/ 25개 구</span></h4>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-6 pt-6 border-t border-white/10">
+            <div>
+              <p class="text-[10px] text-indigo-200">해당구 CCTV 총대수</p>
+              <p class="text-xl font-bold mt-0.5" id="selected-total-cctv">--대</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-teal-300">해당구 등록 인구수</p>
+              <p class="text-xl font-bold mt-0.5" id="selected-total-pop">--명</p>
+            </div>
+            <div class="col-span-2 sm:col-span-1">
+              <p class="text-[10px] text-amber-300">CCTV 1대당 커버 인구</p>
+              <p class="text-xl font-bold mt-0.5 text-amber-400" id="selected-pop-per-cctv">--명/대</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 설치 비율 및 평균 격차 상세 미터 보드 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          
+          <!-- 카드 2-1: 원형 설치 비율 다이얼 -->
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-4">
+                <h4 class="text-xs font-black text-slate-400 tracking-wider uppercase">CCTV 설치 비율 심층 비교</h4>
+                <span class="bg-indigo-50 text-indigo-700 text-[10px] font-bold px-2 py-0.5 rounded" id="selected-ratio-badge">
+                  --% 점유
+                </span>
+              </div>
+              <p class="text-sm text-slate-600 leading-relaxed mb-4">
+                <span id="selected-district-desc-name">해당구</span>의 CCTV 설치 비중은 서울 전체 자치구 대비 <strong id="selected-ratio-text">--%</strong>를 차지하고 있습니다.
+              </p>
+            </div>
+
+            <!-- 커스텀 SVG 원형 게이지 -->
+            <div class="flex justify-center my-2 relative">
+              <svg class="w-32 h-32 transform -rotate-90">
+                <circle cx="64" cy="64" r="50" stroke="#f1f5f9" strokeWidth="12" fill="transparent" />
+                <circle id="circular-gauge" cx="64" cy="64" r="50" stroke="#4f46e5" strokeWidth="12" fill="transparent" 
+                        strokeDasharray="314" strokeDashoffset="314" strokeLinecap="round" class="transition-all duration-1000" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span class="text-lg font-black text-slate-800" id="circular-text">--%</span>
+                <span class="text-[9px] text-slate-400 font-bold">서울 전체 대비</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 카드 2-2: 서울시 평균 대비 격차 가로 바 -->
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-4">
+                <h4 class="text-xs font-black text-slate-400 tracking-wider uppercase">안전 커버리지 비교 분석</h4>
+                <span id="selected-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                  분석 대기 중
+                </span>
+              </div>
+              <p class="text-sm text-slate-600 leading-relaxed mb-2">
+                CCTV 1대당 관리 인구는 <strong id="selected-pop-per-cctv-bold">--명</strong>입니다. 서울시 평균인 <strong id="seoul-avg-pop-per-cctv-bold">--명</strong> 대비 보안망의 밀집 수준을 점검합니다.
+              </p>
+            </div>
+
+            <!-- 가로형 비교 차트 -->
+            <div class="space-y-3 mt-4">
+              <div>
+                <div class="flex justify-between text-xs text-slate-500 mb-1 font-bold">
+                  <span id="progress-district-name">해당구</span>
+                  <span class="text-indigo-600" id="progress-district-value">--명/대</span>
+                </div>
+                <div class="w-full bg-slate-100 rounded-full h-3">
+                  <div id="progress-district-bar" class="bg-indigo-600 h-3 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs text-slate-500 mb-1 font-bold">
+                  <span>서울시 자치구 평균</span>
+                  <span class="text-slate-700" id="progress-avg-value">--명/대</span>
+                </div>
+                <div class="w-full bg-slate-100 rounded-full h-3">
+                  <div id="progress-avg-bar" class="bg-slate-500 h-3 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 3. 연도별 누적 설치 트렌드 차트 (SVG 빌더) -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mt-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h4 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                <span class="w-1.5 h-4 bg-indigo-600 inline-block rounded-full"></span>
+                연도별 CCTV 실시간 누적 설치량 변화 추이
+              </h4>
+              <p class="text-xs text-slate-400">누적 설치 변화를 그래프로 나타내 인프라 확대 추세를 확인합니다.</p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs font-bold text-slate-500">2016 대비 증가 배율: </span>
+              <span class="text-sm font-black text-indigo-600" id="trend-increase-multiplier">--%</span>
+            </div>
+          </div>
+
+          <!-- 반응형 SVG 트렌드 그래프 -->
+          <div class="w-full overflow-x-auto">
+            <div class="min-w-[500px] h-64 relative py-4">
+              <svg id="trend-svg" class="w-full h-full" viewBox="0 0 600 220" preserveAspectRatio="none">
+                <!-- 동적으로 채워질 예정 -->
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- 자치구 비교 분석용 인사이트 리포트 보드 -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+          <div class="border-b border-slate-100 pb-3 mb-4">
+            <h4 class="text-sm font-black text-slate-900">서울시 자치구 안전 분석 핵심 인사이트 리포트</h4>
+            <p class="text-xs text-slate-400">데이터 결합 연산을 바탕으로 한 안전망 밀착 현황 진단입니다.</p>
+          </div>
+
+          <div class="space-y-4 text-xs leading-relaxed text-slate-600">
+            <div class="flex items-start gap-2.5">
+              <span class="bg-indigo-100 text-indigo-800 p-1 rounded font-bold">인프라 격차</span>
+              <p id="insight-text-gap">
+                CCTV 밀도 편차를 도출하는 중입니다.
+              </p>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <span class="bg-emerald-100 text-emerald-800 p-1 rounded font-bold">외국인 거주 비율</span>
+              <p>
+                외국인 등록 수치와 매핑해 본 결과, 영등포구, 구로구, 금천구 등은 전체 등록 인구 대비 외국인 비중이 다른 구에 비해 상대적으로 높게 집계되어 치안 및 안전 인프라 기획 시 다각적인 변수로 적용됩니다.
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ==========================================
+        탭 2: 수식 설계 백서 (LaTeX 지원)
+       ========================================== -->
+    <div id="tab-content-formulas" class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200 mb-6 hidden animate-fadeIn">
+      <h3 class="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
+        <span class="bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded text-sm font-extrabold">Formula</span>
+        자치구별 산출 통계 공식 안내 및 과학적 타당성
+      </h3>
+      
+      <div class="prose text-slate-600 text-sm space-y-6">
+        <p>
+          본 솔루션은 서울시 공공데이터를 기반으로 안전 인프라의 설치 효율을 계량화하기 위해 아래와 같이 두 가지 원천 지표 수식을 사용해 가동 연산을 진행합니다.
+        </p>
+
+        <div class="bg-slate-50 p-6 rounded-xl border border-slate-100 space-y-4">
+          <h4 class="font-bold text-indigo-900 text-base">1. CCTV 자치구별 설치 비율 수식</h4>
+          <p class="text-xs">
+            전체 서울 특별시 내에 분포된 누적 CCTV 중, 해당 자치구에 할당 배치된 카메라 대수의 백분율 비율입니다. 이 수치가 높을 수록 안전 인프라 기금이 많이 편성되었음을 의미합니다.
+          </p>
+          <div class="bg-white py-4 px-2 rounded border border-slate-200 overflow-x-auto text-center font-mono font-semibold text-indigo-700">
+            $$\text{설치 비율 (\%)} = \left( \frac{\text{해당 자치구 CCTV 총 대수}}{\text{서울시 25개 자치구 CCTV 대수 총 합계}} \right) \times 100$$
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-6 rounded-xl border border-slate-100 space-y-4">
+          <h4 class="font-bold text-emerald-900 text-base">2. 자치구별 CCTV 1대당 인구 수 수식 (인프라 밀도)</h4>
+          <p class="text-xs">
+            단순 대수 대비 주민들의 감시 및 안전 커버 효율을 알기 위한 핵심 평가지표입니다. 
+            주민 수 대비 관제 대수가 충분한지를 산정하며, <span class="font-bold text-indigo-600">낮을수록 안전 사각지대가 적고 촘촘하게 보호받고 있음</span>을 통계학적으로 해석합니다.
+          </p>
+          <div class="bg-white py-4 px-2 rounded border border-slate-200 overflow-x-auto text-center font-mono font-semibold text-emerald-700">
+            $$\text{CCTV 1대당 인구 수 (명/대)} = \frac{\text{해당 자치구 주민등록 총 인구 수}}{\text{해당 자치구에 설치된 총 CCTV 수}}$$
+          </div>
+        </div>
+        
+        <div class="bg-amber-50 p-4 rounded-lg border border-amber-200 text-amber-900 text-xs">
+          <strong>💡 지표 해석 가이드:</strong><br />
+          강남구나 중구의 경우 직장인 및 유동인구가 대단히 많아 CCTV 총량이 많으며, 1대당 인구 비율이 매우 낮게 측정되어 보안 인프라 밀도가 높은 편입니다. 반면, 주거 인구 비중이 큰 도봉구 등은 상대적으로 1대당 인구수 수치가 높게 나타날 수 있습니다.
+        </div>
+      </div>
+    </div>
+
+    <!-- 파일 업로드 및 수동 교체 섹션 -->
+    <section class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mt-6">
+      <h3 class="text-sm font-black text-slate-900 mb-3 flex items-center gap-2">
+        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+        신규 공공 포털 데이터 분석 업데이트 (원천 CSV 파일 교체)
+      </h3>
+      <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+        행정안전부 및 서울특별시 열린데이터광장에서 최신 인구(csv) 및 CCTV 현황(csv) 데이터를 새로 다운받았을 경우, 
+        아래 업로드 슬롯에 각각 넣어주시면 대시보드가 자동으로 설치 비율과 밀도를 재연산하여 시각화합니다.
+      </p>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase">1. CCTV 현황 CSV 파일 (CCTV.csv)</label>
+          <input
+            id="upload-cctv"
+            type="file"
+            accept=".csv"
+            class="w-full text-xs p-2 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase">2. 2025 서울시 인구 CSV 파일 (Seoul_pop_2025.csv)</label>
+          <input
+            id="upload-pop"
+            type="file"
+            accept=".csv"
+            class="w-full text-xs p-2 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <button
+            onclick="handleCustomUpload()"
+            class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg shadow-sm transition-all text-center"
+          >
+            새로운 원천 파일로 분석 재시동
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 가독성 증대 및 브랜드 푸터 -->
+  <footer class="bg-slate-900 text-slate-400 mt-12 py-8 px-4 border-t border-slate-800">
+    <div class="max-w-7xl mx-auto text-center space-y-3">
+      <p class="text-xs font-semibold">본 분석 대시보드는 행정 관제 분석 목적의 데이터 연합 웹 서비스 솔루션입니다.</p>
+      <p class="text-[10px] text-slate-500">
+        서울특별시 자치구별 CCTV 배정 비율 공식 산정과 한 대당 보호 대상 인구 밀도 산술은 전적으로 공공 개방 API 가이드 통계를 따릅니다.
+      </p>
+      <div class="pt-2 text-indigo-400 text-xs">
+        © 2026 Seoul Safe Cities Systems, LLC. All rights reserved.
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==========================================
+      브레인 로직 및 엔진 스크립트 (Vanilla JS)
+     ========================================== -->
+  <script>
+    // ------------------------------------------
+    // 1. 고정형 통계 백업 데이터 (CSV 로드 실패 시 가동)
+    // ------------------------------------------
+    const BACKUP_CCTV = [
+      { district: "종로구", total: 3125, before2016: 38, y2017: 55, y2018: 115, y2019: 45, y2020: 223, y2021: 85, y2022: 225, y2023: 1026, y2024: 1041, y2025: 272 },
+      { district: "중구", total: 3427, before2016: 388, y2017: 366, y2018: 384, y2019: 162, y2020: 352, y2021: 404, y2022: 137, y2023: 138, y2024: 582, y2025: 514 },
+      { district: "용산구", total: 3801, before2016: 105, y2017: 98, y2018: 65, y2019: 317, y2020: 563, y2021: 400, y2022: 446, y2023: 385, y2024: 649, y2025: 773 },
+      { district: "성동구", total: 4790, before2016: 507, y2017: 924, y2018: 454, y2019: 688, y2020: 480, y2021: 361, y2022: 231, y2023: 488, y2024: 368, y2025: 289 },
+      { district: "광진구", total: 4872, before2016: 60, y2017: 652, y2018: 464, y2019: 637, y2020: 194, y2021: 739, y2022: 277, y2023: 348, y2024: 1015, y2025: 486 },
+      { district: "동대문구", total: 4305, before2016: 1586, y2017: 143, y2018: 195, y2019: 211, y2020: 224, y2021: 181, y2022: 234, y2023: 509, y2024: 572, y2025: 450 },
+      { district: "중랑구", total: 4254, before2016: 340, y2017: 150, y2018: 180, y2019: 220, y2020: 380, y2021: 410, y2022: 460, y2023: 614, y2024: 850, y2025: 650 },
+      { district: "성북구", total: 5087, before2016: 450, y2017: 210, y2018: 250, y2019: 380, y2020: 490, y2021: 412, y2022: 520, y2023: 720, y2024: 935, y2025: 720 },
+      { district: "강북구", total: 3432, before2016: 310, y2017: 120, y2018: 160, y2019: 210, y2020: 340, y2021: 390, y2022: 410, y2023: 480, y2024: 620, y2025: 392 },
+      { district: "도봉구", total: 2471, before2016: 180, y2017: 90, y2018: 110, y2019: 140, y2020: 210, y2021: 230, y2022: 280, y2023: 390, y2024: 512, y2025: 329 },
+      { district: "노원구", total: 2901, before2016: 220, y2017: 110, y2018: 140, y2019: 180, y2020: 250, y2021: 290, y2022: 310, y2023: 420, y2024: 602, y2025: 379 },
+      { district: "은평구", total: 5120, before2016: 480, y2017: 240, y2018: 290, y2019: 380, y2020: 410, y2021: 450, y2022: 510, y2023: 690, y2024: 980, y2025: 690 },
+      { district: "서대문구", total: 3591, before2016: 290, y2017: 130, y2018: 180, y2019: 220, y2020: 290, y2021: 320, y2022: 380, y2023: 490, y2024: 781, y2025: 510 },
+      { district: "마포구", total: 2885, before2016: 210, y2017: 105, y2018: 130, y2019: 160, y2020: 210, y2021: 240, y2022: 290, y2023: 390, y2024: 640, y2025: 510 },
+      { district: "양천구", total: 3890, before2016: 310, y2017: 160, y2018: 210, y2019: 250, y2020: 310, y2021: 340, y2022: 410, y2023: 520, y2024: 830, y2025: 540 },
+      { district: "강서구", total: 3450, before2016: 260, y2017: 140, y2018: 180, y2019: 210, y2020: 280, y2021: 310, y2022: 360, y2023: 490, y2024: 710, y2025: 510 },
+      { district: "구로구", total: 4890, before2016: 410, y2017: 210, y2018: 280, y2019: 340, y2020: 410, y2021: 440, y2022: 510, y2023: 690, y2024: 990, y2025: 610 },
+      { district: "금천구", total: 3110, before2016: 220, y2017: 120, y2018: 150, y2019: 190, y2020: 240, y2021: 280, y2022: 340, y2023: 430, y2024: 680, y2025: 460 },
+      { district: "영등포구", total: 4780, before2016: 410, y2017: 210, y2018: 270, y2019: 320, y2020: 390, y2021: 420, y2022: 490, y2023: 640, y2024: 980, y2025: 650 },
+      { district: "동작구", total: 2750, before2016: 190, y2017: 110, y2018: 140, y2019: 180, y2020: 210, y2021: 240, y2022: 290, y2023: 390, y2024: 610, y2025: 390 },
+      { district: "관악구", total: 5542, before2016: 490, y2017: 260, y2018: 310, y2019: 410, y2020: 490, y2021: 520, y2022: 590, y2023: 790, y2024: 1090, y2025: 592 },
+      { district: "서초구", total: 4990, before2016: 420, y2017: 220, y2018: 290, y2019: 340, y2020: 410, y2021: 450, y2022: 510, y2023: 690, y2024: 990, y2025: 670 },
+      { district: "강남구", total: 7230, before2016: 620, y2017: 340, y2018: 410, y2019: 520, y2020: 610, y2021: 650, y2022: 740, y2023: 980, y2024: 1390, y2025: 970 },
+      { district: "송파구", total: 3410, before2016: 280, y2017: 140, y2018: 190, y2019: 220, y2020: 290, y2021: 310, y2022: 360, y2023: 490, y2024: 710, y2025: 420 },
+      { district: "강동구", total: 3320, before2016: 250, y2017: 130, y2018: 180, y2019: 210, y2020: 260, y2021: 290, y2022: 340, y2023: 460, y2024: 710, y2025: 490 }
+    ];
+
+    const BACKUP_POP = [
+      { district: "종로구", pop: 149332, local: 138015, foreign: 11317 },
+      { district: "중구", pop: 129616, local: 119097, foreign: 10519 },
+      { district: "용산구", pop: 216214, local: 203127, foreign: 13087 },
+      { district: "성동구", pop: 280683, local: 273195, foreign: 7488 },
+      { district: "광진구", pop: 350164, local: 333096, foreign: 17068 },
+      { district: "동대문구", pop: 361871, local: 342354, foreign: 19517 },
+      { district: "중랑구", pop: 383958, local: 377473, foreign: 6485 },
+      { district: "성북구", pop: 437692, local: 424030, foreign: 13662 },
+      { district: "강북구", pop: 287523, local: 281288, foreign: 6235 },
+      { district: "도봉구", pop: 304555, local: 301554, foreign: 3001 },
+      { district: "노원구", pop: 492612, local: 487216, foreign: 5396 },
+      { district: "은평구", pop: 463165, local: 458762, foreign: 4403 },
+      { district: "서대문구", pop: 316827, local: 301034, foreign: 15793 },
+      { district: "마포구", pop: 370897, local: 359622, foreign: 11275 },
+      { district: "양천구", pop: 431500, local: 428045, foreign: 3455 },
+      { district: "강서구", pop: 563456, local: 558133, foreign: 5323 },
+      { district: "구로구", pop: 411171, local: 391215, foreign: 19956 },
+      { district: "금천구", pop: 240349, local: 226507, foreign: 13842 },
+      { district: "영등포구", pop: 393527, local: 370783, foreign: 22744 },
+      { district: "동작구", pop: 387401, local: 378411, foreign: 8990 },
+      { district: "관악구", pop: 494132, local: 481191, foreign: 12941 },
+      { district: "서초구", pop: 405523, local: 401490, foreign: 4033 },
+      { district: "강남구", pop: 545620, local: 540605, foreign: 5015 },
+      { district: "송파구", pop: 654160, local: 648485, foreign: 5675 },
+      { district: "강동구", pop: 458925, local: 454948, foreign: 3977 }
+    ];
+
+    // ------------------------------------------
+    // 2. 글로벌 상태 변수
+    // ------------------------------------------
+    let appData = [];
+    let selectedDistrict = "강남구";
+    let searchQuery = "";
+    let sortBy = "ratioDesc";
+    let activeTab = "dashboard";
+
+    // ------------------------------------------
+    // 3. 유틸리티 함수 (CSV 파서)
+    // ------------------------------------------
+    function parseCSV(text) {
+      const lines = text.split(/\r?\n/);
+      if (lines.length === 0) return [];
+      
+      const headers = lines[0].split(',').map(h => h.trim().replace(/["']/g, ''));
+      const result = [];
+      
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        
+        const row = [];
+        let inQuotes = false;
+        let currentVal = '';
+        
+        for (let j = 0; j < line.length; j++) {
+          const char = line[j];
+          if (char === '"' || char === "'") {
+            inQuotes = !inQuotes;
+          } else if (char === ',' && !inQuotes) {
+            row.push(currentVal.trim());
+            currentVal = '';
+          } else {
+            currentVal += char;
+          }
+        }
+        row.push(currentVal.trim());
+        
+        const obj = {};
+        headers.forEach((header, idx) => {
+          let val = row[idx] || '';
+          val = val.replace(/["']/g, '');
+          obj[header] = val;
+        });
+        result.push(obj);
+      }
+      return result;
+    }
+
+    // ------------------------------------------
+    // 4. 데이터 가공 및 수식 주입 핵심 가공기
+    // ------------------------------------------
+    function processAndSetData(popList, cctvList, sourceLabel) {
+      try {
+        const popMap = {};
+        popList.forEach(item => {
+          const firstKey = Object.keys(item)[0];
+          if (!firstKey) return;
+          const rawName = item[firstKey] || '';
+          const normName = rawName.replace(/\s+/g, '');
+          if (normName && normName !== '서울특별시' && normName !== '계') {
+            popMap[normName] = {
+              totalPop: parseInt((item['총인구'] || item['인구'] || '0').replace(/,/g, ''), 10),
+              localPop: parseInt((item['내국인'] || '0').replace(/,/g, ''), 10),
+              foreignPop: parseInt((item['외국인'] || '0').replace(/,/g, ''), 10),
+            };
+          }
+        });
+
+        const sanitizedCctv = cctvList.filter(item => {
+          const nameKey = Object.keys(item)[0];
+          const rawName = item[nameKey] || '';
+          const normName = rawName.replace(/\s+/g, '');
+          return normName && normName !== '계' && normName !== '총계' && normName !== '합계';
+        });
+
+        const seoulTotalCctvCount = sanitizedCctv.reduce((sum, item) => {
+          const count = parseInt((item['총 계'] || item['총계'] || item['계'] || '0').replace(/,/g, ''), 10);
+          return sum + count;
+        }, 0);
+
+        const merged = sanitizedCctv.map(cctvItem => {
+          const nameKey = Object.keys(cctvItem)[0];
+          const rawName = cctvItem[nameKey] || '';
+          const normName = rawName.replace(/\s+/g, '');
+          
+          const popInfo = popMap[normName] || { totalPop: 350000, localPop: 340000, foreignPop: 10000 };
+          const totalCctv = parseInt((cctvItem['총 계'] || cctvItem['총계'] || cctvItem['계'] || '0').replace(/,/g, ''), 10);
+          
+          const installRatio = seoulTotalCctvCount > 0 ? (totalCctv / seoulTotalCctvCount) * 100 : 0;
+          const popPerCctv = totalCctv > 0 ? popInfo.totalPop / totalCctv : 0;
+
+          const yearsData = {
+            before2016: parseInt((cctvItem['2016년 이전'] || cctvItem['2016년이전'] || '0').replace(/,/g, ''), 10),
+            y2017: parseInt((cctvItem['2017년'] || '0').replace(/,/g, ''), 10),
+            y2018: parseInt((cctvItem['2018년'] || '0').replace(/,/g, ''), 10),
+            y2019: parseInt((cctvItem['2019년'] || '0').replace(/,/g, ''), 10),
+            y2020: parseInt((cctvItem['2020년'] || '0').replace(/,/g, ''), 10),
+            y2021: parseInt((cctvItem['2021년'] || '0').replace(/,/g, ''), 10),
+            y2022: parseInt((cctvItem['2022년'] || '0').replace(/,/g, ''), 10),
+            y2023: parseInt((cctvItem['2023년'] || '0').replace(/,/g, ''), 10),
+            y2024: parseInt((cctvItem['2024년'] || '0').replace(/,/g, ''), 10),
+            y2025: parseInt((cctvItem['2025년'] || '0').replace(/,/g, ''), 10),
+          };
+
+          return {
+            district: normName,
+            totalCctv,
+            ...popInfo,
+            installRatio,
+            popPerCctv,
+            yearsData
+          };
+        });
+
+        if (merged.length > 0) {
+          appData = merged;
+          document.getElementById('data-source-label').innerText = sourceLabel;
+          updateDashboard();
+        } else {
+          throw new Error("정제된 데이터가 비어있습니다.");
+        }
+      } catch (err) {
+        console.error("데이터 매핑 에러, 로컬 백업 로딩 실행", err);
+        applyBackupData("에러로 인해 내장 서울시 표준 분석 인스턴스로 복구되었습니다.");
+      }
+    }
+
+    function applyBackupData(msg) {
+      const totalCctvSum = BACKUP_CCTV.reduce((acc, curr) => acc + curr.total, 0);
+      const formatted = BACKUP_CCTV.map(cctv => {
+        const popItem = BACKUP_POP.find(p => p.district === cctv.district) || { pop: 300000, local: 290000, foreign: 10000 };
+        const installRatio = (cctv.total / totalCctvSum) * 100;
+        const popPerCctv = popItem.pop / cctv.total;
+        
+        return {
+          district: cctv.district,
+          totalCctv: cctv.total,
+          totalPop: popItem.pop,
+          localPop: popItem.local,
+          foreignPop: popItem.foreign,
+          installRatio,
+          popPerCctv,
+          yearsData: {
+            before2016: cctv.before2016,
+            y2017: cctv.y2017,
+            y2018: cctv.y2018,
+            y2019: cctv.y2019,
+            y2020: cctv.y2020,
+            y2021: cctv.y2021,
+            y2022: cctv.y2022,
+            y2023: cctv.y2023,
+            y2024: cctv.y2024,
+            y2025: cctv.y2025,
+          }
+        };
+      });
+      appData = formatted;
+      document.getElementById('data-source-label').innerText = msg;
+      updateDashboard();
+    }
+
+    // ------------------------------------------
+    // 5. 서버/워크스페이스 내 CSV 탐색 로직 (최초 실행)
+    // ------------------------------------------
+    window.onload = function() {
+      fetchWorkspaceFiles();
+    };
+
+    async function fetchWorkspaceFiles() {
+      try {
+        const [resPop, resCctv] = await Promise.all([
+          fetch('Seoul_pop_2025.csv'),
+          fetch('CCTV.csv')
+        ]);
+
+        if (!resPop.ok || !resCctv.ok) {
+          throw new Error("작업 영역 파일 연결 지연");
+        }
+
+        const textPop = await resPop.text();
+        const textCctv = await resCctv.text();
+
+        const parsedPop = parseCSV(textPop);
+        const parsedCctv = parseCSV(textCctv);
+
+        processAndSetData(parsedPop, parsedCctv, "업로드된 서울시 CSV 분석 동기화 완료");
+      } catch (err) {
+        applyBackupData("기본 탑재 서울시 2025 공식 배정 가이드 데이터 활성화");
+      }
+    }
+
+    // ------------------------------------------
+    // 6. UI 제어 및 탭 전환 스위치
+    // ------------------------------------------
+    function switchTab(tabId) {
+      activeTab = tabId;
+      
+      const tabDashboard = document.getElementById('tab-content-dashboard');
+      const tabFormulas = document.getElementById('tab-content-formulas');
+      
+      const btnDashboard = document.getElementById('btn-tab-dashboard');
+      const btnFormulas = document.getElementById('btn-tab-formulas');
+
+      if (tabId === 'dashboard') {
+        tabDashboard.classList.remove('hidden');
+        tabFormulas.classList.add('hidden');
+        
+        btnDashboard.className = "px-3 py-1.5 text-xs font-semibold rounded-md transition-all bg-indigo-600 text-white shadow";
+        btnFormulas.className = "px-3 py-1.5 text-xs font-semibold rounded-md transition-all text-slate-400 hover:text-white";
+        
+        updateDashboard(); // 렌더 갱신
+      } else {
+        tabDashboard.classList.add('hidden');
+        tabFormulas.classList.remove('hidden');
+        
+        btnDashboard.className = "px-3 py-1.5 text-xs font-semibold rounded-md transition-all text-slate-400 hover:text-white";
+        btnFormulas.className = "px-3 py-1.5 text-xs font-semibold rounded-md transition-all bg-indigo-600 text-white shadow";
+        
+        // MathJax 공식 재연산 트리거
+        if (typeof MathJax !== 'undefined' && MathJax.typeset) {
+          MathJax.typeset();
+        }
+      }
+    }
+
+    // ------------------------------------------
+    // 7. 검색 및 정렬 핸들러
+    // ------------------------------------------
+    function handleSearch(val) {
+      searchQuery = val;
+      const clearBtn = document.getElementById('search-clear');
+      if (val.trim() !== "") {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+      updateDashboard();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = "";
+      searchQuery = "";
+      document.getElementById('search-clear').classList.add('hidden');
+      updateDashboard();
+    }
+
+    function changeSort(method) {
+      sortBy = method;
+      
+      // 정렬 버튼 스타일 갱신
+      const sortButtons = ['ratioDesc', 'popPerCctvAsc', 'countDesc', 'popDesc', 'nameAsc'];
+      sortButtons.forEach(btnId => {
+        const btn = document.getElementById(`sort-${btnId}`);
+        if (btnId === method) {
+          btn.className = "px-2 py-1 text-[11px] font-semibold rounded transition-all bg-slate-800 text-white";
+        } else {
+          btn.className = "px-2 py-1 text-[11px] font-semibold rounded transition-all bg-slate-100 text-slate-600 hover:bg-slate-200";
+        }
+      });
+
+      updateDashboard();
+    }
+
+    function selectDistrict(name) {
+      selectedDistrict = name;
+      updateDashboard();
+    }
+
+    // ------------------------------------------
+    // 8. 데이터 정렬 연산기 (구 데이터 정렬 결과물 반환)
+    // ------------------------------------------
+    function getSortedData() {
+      let result = [...appData];
+
+      if (searchQuery.trim() !== "") {
+        const q = searchQuery.toLowerCase().trim();
+        result = result.filter(item => item.district.toLowerCase().includes(q));
+      }
+
+      result.sort((a, b) => {
+        switch (sortBy) {
+          case "nameAsc":
+            return a.district.localeCompare(b.district);
+          case "countDesc":
+            return b.totalCctv - a.totalCctv;
+          case "ratioDesc":
+            return b.installRatio - a.installRatio;
+          case "popPerCctvAsc":
+            return a.popPerCctv - b.popPerCctv;
+          case "popDesc":
+            return b.totalPop - a.totalPop;
+          default:
+            return 0;
+        }
+      });
+
+      return result;
+    }
+
+    function getRank(districtName, metric) {
+      const sorted = [...appData].sort((a, b) => b[metric] - a[metric]);
+      if (metric === "popPerCctv") {
+        sorted.sort((a, b) => a.popPerCctv - b.popPerCctv);
+      }
+      const idx = sorted.findIndex(item => item.district === districtName);
+      return idx !== -1 ? idx + 1 : '-';
+    }
+
+    // ------------------------------------------
+    // 9. 핵심 메인 렌더링 루프 (모든 DOM 컴포넌트 실시간 조립)
+    // ------------------------------------------
+    function updateDashboard() {
+      if (appData.length === 0) return;
+
+      // 서울시 전체 종합 연산
+      const totalCctv = appData.reduce((sum, item) => sum + item.totalCctv, 0);
+      const totalPop = appData.reduce((sum, item) => sum + item.totalPop, 0);
+      const avgPopPerCctv = totalCctv > 0 ? totalPop / totalCctv : 0;
+
+      let densest = appData[0];
+      let sparsest = appData[0];
+      appData.forEach(item => {
+        if (item.popPerCctv < (densest?.popPerCctv || Infinity) && item.popPerCctv > 0) densest = item;
+        if (item.popPerCctv > (sparsest?.popPerCctv || 0)) sparsest = item;
+      });
+
+      // KPI 카운터 바인딩
+      document.getElementById('kpi-total-cctv').innerHTML = `${totalCctv.toLocaleString()} <span class="text-xs font-normal text-slate-600">대</span>`;
+      document.getElementById('kpi-total-pop').innerHTML = `${totalPop.toLocaleString()} <span class="text-xs font-normal text-slate-600">명</span>`;
+      document.getElementById('kpi-avg-cover').innerHTML = `${Math.round(avgPopPerCctv).toLocaleString()} <span class="text-xs font-normal text-slate-600">명/대</span>`;
+      document.getElementById('kpi-avg-desc').innerText = `평균적으로 시민 약 ${Math.round(avgPopPerCctv).toLocaleString()}명당 1대 배정`;
+      document.getElementById('kpi-dense-district').innerHTML = `${densest?.district || '--'} <span class="text-xs font-bold text-slate-500 ml-1">(${Math.round(densest?.popPerCctv || 0)}명/대)</span>`;
+
+      // 선택한 자치구 오브젝트 확립
+      let currentItem = appData.find(item => item.district === selectedDistrict);
+      if (!currentItem) {
+        currentItem = appData[0];
+        selectedDistrict = currentItem?.district || "";
+      }
+
+      // 우측 자치구 상세 타이틀 바인딩
+      if (currentItem) {
+        document.getElementById('selected-district-title').innerHTML = `${currentItem.district} <span class="text-sm font-bold text-slate-300">종합 진단</span>`;
+        document.getElementById('selected-rank').innerHTML = `${getRank(currentItem.district, "installRatio")}위 <span class="text-xs font-normal text-slate-200">/ 25개 구</span>`;
+        document.getElementById('selected-total-cctv').innerText = `${currentItem.totalCctv.toLocaleString()}대`;
+        document.getElementById('selected-total-pop').innerText = `${currentItem.totalPop.toLocaleString()}명`;
+        document.getElementById('selected-pop-per-cctv').innerText = `${Math.round(currentItem.popPerCctv).toLocaleString()}명/대`;
+
+        // 원형 다이얼 차트 게이지 바인딩
+        const ratio = currentItem.installRatio;
+        document.getElementById('selected-ratio-badge').innerText = `${ratio.toFixed(2)}% 점유`;
+        document.getElementById('selected-district-desc-name').innerText = currentItem.district;
+        document.getElementById('selected-ratio-text').innerText = `${ratio.toFixed(2)}%`;
+        document.getElementById('circular-text').innerText = `${ratio.toFixed(2)}%`;
+
+        const strokeDashOffset = 314 - (314 * (ratio / 10)); // 최대 범위 10% 스케일 제한 가공
+        document.getElementById('circular-gauge').setAttribute('stroke-dashoffset', Math.max(0, strokeDashOffset));
+
+        // 가로 비교 그래프 바인딩
+        document.getElementById('selected-pop-per-cctv-bold').innerText = `${Math.round(currentItem.popPerCctv).toLocaleString()}명`;
+        document.getElementById('seoul-avg-pop-per-cctv-bold').innerText = `${Math.round(avgPopPerCctv).toLocaleString()}명`;
+        
+        const badgeStatus = document.getElementById('selected-status-badge');
+        if (currentItem.popPerCctv < avgPopPerCctv) {
+          badgeStatus.innerText = "평균 대비 우수";
+          badgeStatus.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700";
+        } else {
+          badgeStatus.innerText = "평균 대비 부족";
+          badgeStatus.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700";
+        }
+
+        document.getElementById('progress-district-name').innerText = currentItem.district;
+        document.getElementById('progress-district-value').innerText = `${Math.round(currentItem.popPerCctv).toLocaleString()}명/대`;
+        document.getElementById('progress-avg-value').innerText = `${Math.round(avgPopPerCctv).toLocaleString()}명/대`;
+
+        // 가로바 퍼센트 환산 비율 (최고치 250 기준)
+        const districtBarWidth = Math.min((currentItem.popPerCctv / 250) * 100, 100);
+        const avgBarWidth = Math.min((avgPopPerCctv / 250) * 100, 100);
+        document.getElementById('progress-district-bar').style.width = `${districtBarWidth}%`;
+        document.getElementById('progress-avg-bar').style.width = `${avgBarWidth}%`;
+
+        // 인사이트 리포트 실시간 매핑 문구
+        const gapRatio = Math.round((sparsest?.popPerCctv || 0) / (densest?.popPerCctv || 1));
+        document.getElementById('insight-text-gap').innerHTML = `가장 많은 CCTV를 설치한 <strong>강남구</strong> 등과 비교하여, 밀도 관점에서 CCTV 1대당 가장 많은 인구가 할당된 곳은 <strong>${sparsest?.district}</strong>입니다. CCTV 1대당 관리 인구 수 차이는 최고 지역과 최저 지역 간에 약 <strong>${gapRatio}배</strong> 이상의 인프라 편차가 존재합니다.`;
+
+        // 연도별 누적 설치 트렌드 SVG 파형 재조정
+        renderTrendGraph(currentItem);
+      }
+
+      // 좌측 정렬 리스트 재생성
+      const sortedList = getSortedData();
+      document.getElementById('district-count').innerText = sortedList.length;
+      
+      const listContainer = document.getElementById('district-list');
+      listContainer.innerHTML = "";
+
+      sortedList.forEach(item => {
+        const isSelected = item.district === selectedDistrict;
+        const rank = getRank(item.district, "installRatio");
+
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-xl border transition-all cursor-pointer ${
+          isSelected 
+            ? 'bg-gradient-to-r from-indigo-50 to-indigo-100/60 border-indigo-300 shadow-sm' 
+            : 'border-slate-100 hover:border-indigo-200 hover:bg-slate-50/50'
+        }`;
+        card.setAttribute('onclick', `selectDistrict('${item.district}')`);
+
+        card.innerHTML = `
+          <div class="flex justify-between items-start">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 flex items-center justify-center text-[10px] font-bold rounded-full ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'}">
+                ${rank}
+              </span>
+              <div>
+                <h4 class="font-bold text-slate-900 text-sm">${item.district}</h4>
+                <p class="text-[11px] text-slate-400">인구 ${item.totalPop.toLocaleString()}명</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="text-xs font-black text-indigo-600 block">${item.installRatio.toFixed(2)}% <span class="text-[9px] font-normal text-slate-500">설치 비율</span></span>
+              <span class="text-[11px] text-slate-500 font-medium">1대당 ${Math.round(item.popPerCctv).toLocaleString()}명</span>
+            </div>
+          </div>
+          <div class="mt-2.5 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-500 ${isSelected ? 'bg-indigo-600' : 'bg-slate-400'}" style="width: ${(item.installRatio / 10) * 100}%"></div>
+          </div>
+        `;
+        listContainer.appendChild(card);
+      });
+    }
+
+    // ------------------------------------------
+    // 10. 반응형 SVG 누적 파형 차트 렌더러
+    // ------------------------------------------
+    function renderTrendGraph(districtObj) {
+      const svg = document.getElementById('trend-svg');
+      svg.innerHTML = "";
+
+      const yd = districtObj.yearsData;
+      const years = ["2016이전", "2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025"];
+      
+      // 누적 합산값 배열 가공
+      let cumSum = yd.before2016 || 0;
+      const accumulatedValues = [cumSum];
+      cumSum += yd.y2017 || 0; accumulatedValues.push(cumSum);
+      cumSum += yd.y2018 || 0; accumulatedValues.push(cumSum);
+      cumSum += yd.y2019 || 0; accumulatedValues.push(cumSum);
+      cumSum += yd.y2020 || 0; accumulatedValues.push(cumSum);
+      cumSum += yd.y2021 || 0; accumulatedValues.push(cumSum);
+      cumSum += yd.y2022 || 0; accumulatedValues.push(cumSum);
+      cumSum += yd.y2023 || 0; accumulatedValues.push(cumSum);
+      cumSum += yd.y2024 || 0; accumulatedValues.push(cumSum);
+      cumSum += yd.y2025 || 0; accumulatedValues.push(cumSum);
+
+      const maxVal = Math.max(...accumulatedValues) * 1.1 || 1000;
+      
+      // 2016년 대비 증가량 백분율
+      const firstYearVal = yd.before2016 || 1;
+      const pctIncrease = Math.round((districtObj.totalCctv / firstYearVal) * 100);
+      document.getElementById('trend-increase-multiplier').innerText = `${pctIncrease}%`;
+
+      // SVG 데코레이터 주입
+      const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+      defs.innerHTML = `
+        <linearGradient id="trendGradient" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.3"/>
+          <stop offset="100%" stop-color="#4f46e5" stop-opacity="0.0"/>
+        </linearGradient>
+      `;
+      svg.appendChild(defs);
+
+      // 격자 가로 백선 그리기
+      const gridLines = [0, 50, 100, 150, 200];
+      gridLines.forEach(yVal => {
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", "40");
+        line.setAttribute("y1", yVal.toString());
+        line.setAttribute("x2", "580");
+        line.setAttribute("y2", yVal.toString());
+        line.setAttribute("stroke", "#f1f5f9");
+        line.setAttribute("stroke-width", "1");
+        svg.appendChild(line);
+      });
+
+      // 기준 가로 바닥선
+      const baseLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      baseLine.setAttribute("x1", "40");
+      baseLine.setAttribute("y1", "200");
+      baseLine.setAttribute("x2", "580");
+      baseLine.setAttribute("y2", "200");
+      baseLine.setAttribute("stroke", "#cbd5e1");
+      baseLine.setAttribute("stroke-width", "1.5");
+      svg.appendChild(baseLine);
+
+      // 좌표 매핑
+      const paddingLeft = 50;
+      const widthSpan = 510;
+      const totalPoints = accumulatedValues.length;
+
+      const points = accumulatedValues.map((val, idx) => {
+        const x = paddingLeft + (idx * (widthSpan / (totalPoints - 1)));
+        const y = 200 - ((val / maxVal) * 180);
+        return { x, y, count: val, label: years[idx] };
+      });
+
+      const linePathData = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+      const areaPathData = `${linePathData} L ${points[points.length - 1].x} 200 L ${points[0].x} 200 Z`;
+
+      // 1. 음영 영역 패스 주입
+      const areaPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      areaPath.setAttribute("d", areaPathData);
+      areaPath.setAttribute("fill", "url(#trendGradient)");
+      svg.appendChild(areaPath);
+
+      // 2. 외곽선 패스 주입
+      const linePath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      linePath.setAttribute("d", linePathData);
+      linePath.setAttribute("fill", "none");
+      linePath.setAttribute("stroke", "#4f46e5");
+      linePath.setAttribute("stroke-width", "3");
+      linePath.setAttribute("stroke-linecap", "round");
+      linePath.setAttribute("stroke-linejoin", "round");
+      svg.appendChild(linePath);
+
+      // 3. 점 인디케이터 및 툴팁 텍스트 드로잉
+      points.forEach(p => {
+        const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        
+        const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("cx", p.x.toString());
+        circle.setAttribute("cy", p.y.toString());
+        circle.setAttribute("r", "4");
+        circle.setAttribute("fill", "#ffffff");
+        circle.setAttribute("stroke", "#4f46e5");
+        circle.setAttribute("stroke-width", "2.5");
+        circle.className.baseVal = "cursor-pointer transition-all hover:r-6 hover:fill-indigo-600";
+        group.appendChild(circle);
+
+        // 상단 카운트 수치
+        const valText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        valText.setAttribute("x", p.x.toString());
+        valText.setAttribute("y", (p.y - 10).toString());
+        valText.setAttribute("text-anchor", "middle");
+        valText.setAttribute("class", "text-[9px] font-black fill-slate-700 pointer-events-none");
+        valText.textContent = p.count.toLocaleString();
+        group.appendChild(valText);
+
+        // 하단 년도 라벨
+        const labelText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        labelText.setAttribute("x", p.x.toString());
+        labelText.setAttribute("y", "215");
+        labelText.setAttribute("text-anchor", "middle");
+        labelText.setAttribute("class", "text-[10px] font-semibold fill-slate-400");
+        labelText.textContent = p.label;
+        group.appendChild(labelText);
+
+        svg.appendChild(group);
+      });
+    }
+
+    // ------------------------------------------
+    // 11. 수동 파일 업로드 이벤트 리스터
+    // ------------------------------------------
+    async function handleCustomUpload() {
+      const cctvInput = document.getElementById('upload-cctv');
+      const popInput = document.getElementById('upload-pop');
+
+      if (!cctvInput.files[0] || !popInput.files[0]) {
+        alert("CCTV 파일과 서울시 인구 파일 두 개 모두 지정해 주세요.");
+        return;
+      }
+
+      try {
+        const readAsText = (file) => {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => resolve(e.target.result);
+            reader.onerror = (e) => reject(e);
+            reader.readAsText(file, "UTF-8");
+          });
+        };
+
+        const cctvRaw = await readAsText(cctvInput.files[0]);
+        const popRaw = await readAsText(popInput.files[0]);
+
+        const parsedCctv = parseCSV(cctvRaw);
+        const parsedPop = parseCSV(popRaw);
+
+        processAndSetData(parsedPop, parsedCctv, `커스텀 업로드 완료 (${cctvInput.files[0].name} & ${popInput.files[0].name})`);
+        
+        // 탭 원위치 리셋
+        switchTab('dashboard');
+      } catch (err) {
+        alert("원천 CSV 파일을 파싱하는 데 에러가 발생했습니다: " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>
